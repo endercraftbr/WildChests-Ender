@@ -41,6 +41,7 @@ public final class WChestData implements ChestData {
     private boolean autoCollect;
     private int autoSuctionRange;
     private boolean autoSuctionChunk;
+    private boolean instantCollection;
     private KeySet blacklisted, whitelisted;
     private List<String> particles;
 
@@ -63,6 +64,7 @@ public final class WChestData implements ChestData {
         this.maxAmount = BigInteger.valueOf(-1);
         this.autoSuctionRange = -1;
         this.autoSuctionChunk = false;
+        this.instantCollection = false;
         this.blacklisted = new KeySet();
         this.whitelisted = new KeySet();
         this.particles = Collections.emptyList();
@@ -178,6 +180,11 @@ public final class WChestData implements ChestData {
     }
 
     @Override
+    public boolean isInstantCollection() {
+        return instantCollection;
+    }
+
+    @Override
     public DepositMethod getDepositMethod() {
         return depositMethod;
     }
@@ -273,6 +280,11 @@ public final class WChestData implements ChestData {
     }
 
     @Override
+    public void setInstantCollection(boolean instantCollection) {
+        this.instantCollection = instantCollection;
+    }
+
+    @Override
     public void setBlacklisted(Set<Key> blacklisted) {
         this.blacklisted.addAll(blacklisted);
     }
@@ -320,6 +332,7 @@ public final class WChestData implements ChestData {
         this.autoCollect = chestData.autoCollect;
         this.autoSuctionRange = chestData.autoSuctionRange;
         this.autoSuctionChunk = chestData.autoSuctionChunk;
+        this.instantCollection = chestData.instantCollection;
         this.blacklisted = chestData.blacklisted;
         this.whitelisted = chestData.whitelisted;
         this.particles = chestData.particles;

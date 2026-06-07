@@ -109,6 +109,13 @@ public interface ChestData {
     boolean isAutoSuctionChunk();
 
     /**
+     * Check whether instant collection is enabled for this chest.
+     * When enabled, items will be collected immediately on spawn event.
+     * @return true if instant collection is enabled
+     */
+    boolean isInstantCollection();
+
+    /**
      * Get the deposit method.
      */
     DepositMethod getDepositMethod();
@@ -206,6 +213,12 @@ public interface ChestData {
      * @param autoSuctionChunk The new status.
      */
     void setAutoSuctionChunk(boolean autoSuctionChunk);
+
+    /**
+     * Set whether instant collection should be enabled.
+     * @param instantCollection true to enable
+     */
+    void setInstantCollection(boolean instantCollection);
 
     /**
      * Set the blacklisted items for the chest.

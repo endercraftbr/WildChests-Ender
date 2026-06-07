@@ -54,6 +54,19 @@ hooks:
 # The maximum pickup delay items can have for the suction chests to pick them up.
 maximum-pickup-delay: 32767
 
+# All settings related to suction notifications
+suction-notifications:
+  # Should notifications be sent to nearby players when items are collected?
+  enabled: true
+  # Radius in blocks to send notifications
+  radius: 5
+  # Delay in milliseconds between duplicate item notifications (prevents spam)
+  duplicate-delay: 3000
+  # Message format (placeholders: {material}, {owner})
+  message: '&4[AVISO] &cUm item &7({material}) &cfoi coletado por um Baú Hopper perto de você! &8(Dono: {owner})'
+  # Message when owner is unknown
+  message-no-owner: '&4[AVISO] &cUm item &7({material}) &cfoi coletado por um Baú Hopper perto de você!'
+
 # The maximum number of stacks of items that can be dropped from a storage unit.
 # Useful when not having a stacking plugin installed, and you don't want a lot
 # of items to be dropped from storage units.
@@ -97,6 +110,7 @@ max-stacks-on-drop: -1
 # auto-suction.range: Should items inside the specified range will get suctioned into the chest? (INTEGER)
 # auto-suction.chunk: Should items inside the chunk will get suctioned into the chest? (BOOLEAN)
 #      If you set it to true, the range will be checked as y-range only.
+# auto-suction.instant-collection: Should items be collected instantly on spawn? Prevents lag from entities (BOOLEAN)
 # blacklist: A list of items that won't be picked up by the chests (only works for auto-suction for now)
 # whitelist: A list of items that will be picked up by the chests (only works for auto-suction for now)
 # particles: A list of particles that will be shown to the chest.
@@ -166,6 +180,7 @@ chests:
     auto-suction:
       range: 5
       chunk: true
+      instant-collection: true
     particles:
       - SMOKE_NORMAL
       - FLAME

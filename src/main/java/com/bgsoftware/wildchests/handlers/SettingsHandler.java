@@ -42,6 +42,13 @@ public final class SettingsHandler {
     public final boolean wildStackerHook;
     public final int maximumPickupDelay;
     public final int maxStacksOnDrop;
+    
+    // Suction notifications settings
+    public final boolean suctionNotificationsEnabled;
+    public final int suctionNotificationRadius;
+    public final long suctionNotificationDuplicateDelay;
+    public final String suctionNotificationMessage;
+    public final String suctionNotificationMessageNoOwner;
 
     public SettingsHandler(WildChestsPlugin plugin) {
         WildChestsPlugin.log("Loading configuration started...");
@@ -72,6 +79,15 @@ public final class SettingsHandler {
         wildStackerHook = cfg.getBoolean("hooks.wildstacker", true);
         maximumPickupDelay = cfg.getInt("maximum-pickup-delay", 32767);
         maxStacksOnDrop = cfg.getInt("max-stacks-on-drop", -1);
+        
+        // Load suction notifications settings
+        suctionNotificationsEnabled = cfg.getBoolean("suction-notifications.enabled", true);
+        suctionNotificationRadius = cfg.getInt("suction-notifications.radius", 5);
+        suctionNotificationDuplicateDelay = cfg.getLong("suction-notifications.duplicate-delay", 3000);
+        suctionNotificationMessage = cfg.getString("suction-notifications.message", 
+            "&4[AVISO] &cUm item &7({material}) &cfoi coletado por um Baú Hopper perto de você! &8(Dono: {owner})");
+        suctionNotificationMessageNoOwner = cfg.getString("suction-notifications.message-no-owner",
+            "&4[AVISO] &cUm item &7({material}) &cfoi coletado por um Baú Hopper perto de você!");
 
         Map<String, Double> prices = new HashMap<>();
 
@@ -230,6 +246,7 @@ public final class SettingsHandler {
         if (section.contains("auto-suction")) {
             chestData.setAutoSuctionRange(section.getInt("auto-suction.range", 1));
             chestData.setAutoSuctionChunk(section.getBoolean("auto-suction.chunk", false));
+            chestData.setInstantCollection(section.getBoolean("auto-suction.instant-collection", false));
         }
 
         if (section.contains("blacklist")) {

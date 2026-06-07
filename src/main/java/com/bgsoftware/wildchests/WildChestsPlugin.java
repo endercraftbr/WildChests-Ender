@@ -18,6 +18,7 @@ import com.bgsoftware.wildchests.handlers.SettingsHandler;
 import com.bgsoftware.wildchests.listeners.BlockListener;
 import com.bgsoftware.wildchests.listeners.ChunksListener;
 import com.bgsoftware.wildchests.listeners.InventoryListener;
+import com.bgsoftware.wildchests.listeners.ItemSpawnListener;
 import com.bgsoftware.wildchests.listeners.PlayerListener;
 import com.bgsoftware.wildchests.nms.NMSAdapter;
 import com.bgsoftware.wildchests.nms.NMSInventory;
@@ -48,6 +49,8 @@ public final class WildChestsPlugin extends JavaPlugin implements WildChests {
     private SettingsHandler settingsHandler;
     private DataHandler dataHandler;
     private ProvidersHandler providersHandler;
+    
+    private ItemSpawnListener itemSpawnListener;
 
     private NMSAdapter nmsAdapter;
     private NMSInventory nmsInventory;
@@ -83,6 +86,17 @@ public final class WildChestsPlugin extends JavaPlugin implements WildChests {
         getServer().getPluginManager().registerEvents(new ChunksListener(this), this);
         getServer().getPluginManager().registerEvents(new InventoryListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
+        
+        // Registrar listener de spawn de itens para instant collection
+        itemSpawnListener = new ItemSpawnListener(this);
+        getServer().getPluginManager().registerEvents(itemSpawnListener, this);
+        
+        // Agendar limpeza de cache a cada 5 minutos (6000 ticks)
+        org.bukkit.Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
+            if (itemSpawnListener != null) {
+                itemSpawnListener.cleanCache();
+            }
+        }, 6000L, 6000L);
 
         CommandsHandler commandsHandler = new CommandsHandler(this);
         getCommand("chests").setExecutor(commandsHandler);
