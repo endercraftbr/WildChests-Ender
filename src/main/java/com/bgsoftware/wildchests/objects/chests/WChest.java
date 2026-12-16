@@ -53,7 +53,7 @@ public abstract class WChest implements Chest {
     public static Inventory guiConfirm;
 
     protected final UUID placer;
-    protected final BlockPosition blockPosition;
+    protected BlockPosition blockPosition;
     protected final ChestData chestData;
 
     protected TileEntityContainer tileEntityContainer;
@@ -71,6 +71,14 @@ public abstract class WChest implements Chest {
     @Override
     public UUID getPlacer() {
         return placer;
+    }
+
+    public BlockPosition getBlockPosition() {
+        return blockPosition;
+    }
+
+    public void setBlockPosition(BlockPosition blockPosition) {
+        this.blockPosition = Objects.requireNonNull(blockPosition);
     }
 
     @Override

@@ -44,6 +44,14 @@ public class BlockPosition {
         return z;
     }
 
+    public BlockPosition withWorld(String worldName) {
+        return new BlockPosition(worldName, x, y, z);
+    }
+
+    public String serialize() {
+        return worldName + ", " + x + ", " + y + ", " + z;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

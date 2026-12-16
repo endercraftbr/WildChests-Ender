@@ -12,12 +12,14 @@ import com.bgsoftware.wildchests.objects.chests.WLinkedChest;
 import com.bgsoftware.wildchests.objects.chests.WRegularChest;
 import com.bgsoftware.wildchests.objects.chests.WStorageChest;
 import com.bgsoftware.wildchests.objects.data.WChestData;
+import com.bgsoftware.wildchests.api.objects.ChestType;
 import com.bgsoftware.wildchests.objects.inventory.InventoryHolder;
 import com.bgsoftware.wildchests.scheduler.Scheduler;
 import com.bgsoftware.wildchests.utils.BlockPosition;
 import com.bgsoftware.wildchests.utils.ChestUtils;
 import com.bgsoftware.wildchests.utils.ChunkPosition;
 import com.bgsoftware.wildchests.utils.LocationUtils;
+import com.bgsoftware.wildchests.utils.WorldMigration;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import org.bukkit.Bukkit;
@@ -29,8 +31,10 @@ import org.bukkit.inventory.ItemStack;
 
 import javax.annotation.Nullable;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -159,6 +163,232 @@ public final class ChestsHandler implements ChestsManager {
         Set<Chest> chunkChests = chestsByWorlds.get(world.getName());
         return chunkChests == null || chunkChests.isEmpty() ? Collections.emptyList() :
                 Collections.unmodifiableList(new LinkedList<>(chunkChests));
+    }
+
+    public Set<String> getKnownWorldNames() {
+        Set<String> worldNames = new HashSet<>(chestsByWorlds.keySet());
+        for (Map<BlockPosition, UnloadedChest> chunkChests : unloadedChests.values()) {
+            for (BlockPosition position : chunkChests.keySet()) {
+                worldNames.add(position.getWorldName());
+            }
+        }
+        return worldNames;
+    }
+
+    public List<BlockPosition> getChestPositions(String worldName) {
+        Set<BlockPosition> positions = new HashSet<>();
+        collectChests(worldName, positions, null, null);
+        return new ArrayList<>(positions);
+    }
+
+    public Map<String, Integer> getChestCountsByWorld() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        List<String> worldNames = new ArrayList<>(getKnownWorldNames());
+        Collections.sort(worldNames);
+        for (String worldName : worldNames) {
+            counts.put(worldName, getChestPositions(worldName).size());
+        }
+        return counts;
+    }
+
+    public WorldMigration.Result migrateWorld(String fromWorld, String toWorld, boolean dryRun) {
+        Set<BlockPosition> occupiedInTarget = new HashSet<>();
+        Map<BlockPosition, Chest> loadedSources = new LinkedHashMap<>();
+        Map<BlockPosition, UnloadedChest> unloadedSources = new LinkedHashMap<>();
+
+        collectChests(toWorld, occupiedInTarget, null, null);
+        collectChests(fromWorld, null, loadedSources, unloadedSources);
+
+        List<BlockPosition> sourcePositions = new ArrayList<>(loadedSources.size() + unloadedSources.size());
+        sourcePositions.addAll(loadedSources.keySet());
+        sourcePositions.addAll(unloadedSources.keySet());
+
+        WorldMigration.Result result = WorldMigration.plan(sourcePositions, occupiedInTarget, toWorld);
+        if (dryRun || result.getMovedCount() == 0)
+            return result;
+
+        Set<BlockPosition> moved = new HashSet<>(result.getMoved());
+        List<DataHandler.LocationMigration> migrations = new ArrayList<>(result.getMovedCount());
+
+        for (BlockPosition oldPosition : result.getMoved()) {
+            BlockPosition newPosition = oldPosition.withWorld(toWorld);
+            Chest loadedChest = loadedSources.get(oldPosition);
+            ChestType chestType;
+
+            if (loadedChest != null) {
+                chestType = loadedChest.getChestType();
+                remapLoadedChest((WChest) loadedChest, oldPosition, newPosition);
+            } else {
+                UnloadedChest unloadedChest = unloadedSources.get(oldPosition);
+                chestType = unloadedChest.chestData.getChestType();
+                remapUnloadedChest(unloadedChest, oldPosition, newPosition, fromWorld, toWorld, moved);
+            }
+
+            migrations.add(new DataHandler.LocationMigration(tableFor(chestType),
+                    oldPosition.serialize(), newPosition.serialize()));
+        }
+
+        remapUnloadedLinkedReferences(fromWorld, toWorld, moved);
+        plugin.getDataHandler().migrateChestLocations(migrations);
+
+        WildChestsPlugin.log("Migrated " + result.getMovedCount() + " chests from " + fromWorld + " to " + toWorld +
+                (result.getSkippedCount() == 0 ? "." : " (" + result.getSkippedCount() + " skipped)."));
+
+        return result;
+    }
+
+    private void collectChests(String worldName,
+                               @Nullable Set<BlockPosition> positionsOut,
+                               @Nullable Map<BlockPosition, Chest> loadedOut,
+                               @Nullable Map<BlockPosition, UnloadedChest> unloadedOut) {
+        Set<Chest> loadedChests = chestsByWorlds.get(worldName);
+        if (loadedChests != null) {
+            for (Chest chest : loadedChests) {
+                BlockPosition position = ((WChest) chest).getBlockPosition();
+                if (positionsOut != null)
+                    positionsOut.add(position);
+                if (loadedOut != null)
+                    loadedOut.put(position, chest);
+            }
+        }
+
+        for (Map<BlockPosition, UnloadedChest> chunkChests : unloadedChests.values()) {
+            for (Map.Entry<BlockPosition, UnloadedChest> entry : chunkChests.entrySet()) {
+                if (!entry.getKey().getWorldName().equals(worldName))
+                    continue;
+
+                if (positionsOut != null)
+                    positionsOut.add(entry.getKey());
+                if (unloadedOut != null)
+                    unloadedOut.put(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    private void remapLoadedChest(WChest chest, BlockPosition oldPosition, BlockPosition newPosition) {
+        chests.remove(oldPosition);
+
+        Set<Chest> oldChunkChests = chestsByChunks.get(ChunkPosition.of(oldPosition));
+        if (oldChunkChests != null)
+            oldChunkChests.remove(chest);
+
+        Set<Chest> oldWorldChests = chestsByWorlds.get(oldPosition.getWorldName());
+        if (oldWorldChests != null)
+            oldWorldChests.remove(chest);
+
+        Location oldLocation = chest.getLocation();
+        if (oldLocation.getWorld() != null)
+            plugin.getNMSInventory().removeTileEntity(chest);
+
+        chest.setBlockPosition(newPosition);
+
+        chests.put(newPosition, chest);
+        chestsByChunks.computeIfAbsent(ChunkPosition.of(newPosition), s -> Sets.newConcurrentHashSet()).add(chest);
+        chestsByWorlds.computeIfAbsent(newPosition.getWorldName(), s -> Sets.newConcurrentHashSet()).add(chest);
+
+        activateChestAtLocation(chest, newPosition);
+    }
+
+    private void remapUnloadedChest(UnloadedChest unloadedChest, BlockPosition oldPosition, BlockPosition newPosition,
+                                    String fromWorld, String toWorld, Set<BlockPosition> moved) {
+        removeUnloadedChest(oldPosition);
+
+        UnloadedChest remapped = copyUnloadedChest(unloadedChest, newPosition, fromWorld, toWorld, moved);
+        World world = Bukkit.getWorld(toWorld);
+
+        if (world != null && world.isChunkLoaded(newPosition.getX() >> 4, newPosition.getZ() >> 4)) {
+            activateChestAtLocation(loadChestInternal(remapped), newPosition);
+        } else {
+            addUnloadedChest(remapped);
+        }
+    }
+
+    private void activateChestAtLocation(WChest chest, BlockPosition position) {
+        Location location = chest.getLocation();
+        if (location.getWorld() == null)
+            return;
+
+        Scheduler.ensureMain(location, () -> {
+            if (!ChestUtils.isChest(location.getBlock().getType())) {
+                WildChestsPlugin.log("Migrated chest at " + position.serialize() +
+                        " but the block is " + location.getBlock().getType() + ", not a chest.");
+                return;
+            }
+
+            chest.onChunkLoad();
+        });
+    }
+
+    private void removeUnloadedChest(BlockPosition position) {
+        ChunkPosition chunkPosition = ChunkPosition.of(position);
+        Map<BlockPosition, UnloadedChest> chunkChests = unloadedChests.get(chunkPosition);
+        if (chunkChests == null)
+            return;
+
+        chunkChests.remove(position);
+        if (chunkChests.isEmpty())
+            unloadedChests.remove(chunkPosition);
+    }
+
+    private void remapUnloadedLinkedReferences(String fromWorld, String toWorld, Set<BlockPosition> moved) {
+        for (Map<BlockPosition, UnloadedChest> chunkChests : unloadedChests.values()) {
+            for (Map.Entry<BlockPosition, UnloadedChest> entry : new ArrayList<>(chunkChests.entrySet())) {
+                if (!(entry.getValue() instanceof UnloadedRegularChest))
+                    continue;
+
+                UnloadedRegularChest regularChest = (UnloadedRegularChest) entry.getValue();
+                Location remappedLinkedChest = remapLinkedLocation(regularChest.linkedChest, fromWorld, toWorld, moved);
+                if (remappedLinkedChest == regularChest.linkedChest)
+                    continue;
+
+                chunkChests.put(entry.getKey(), new UnloadedRegularChest(
+                        regularChest.placer, regularChest.position, regularChest.chestData,
+                        regularChest.inventories, remappedLinkedChest, regularChest.executeUpdate));
+            }
+        }
+    }
+
+    private UnloadedChest copyUnloadedChest(UnloadedChest unloadedChest, BlockPosition newPosition,
+                                            String fromWorld, String toWorld, Set<BlockPosition> moved) {
+        if (unloadedChest instanceof UnloadedStorageUnit) {
+            UnloadedStorageUnit storageUnit = (UnloadedStorageUnit) unloadedChest;
+            return new UnloadedStorageUnit(storageUnit.placer, newPosition, storageUnit.chestData,
+                    storageUnit.itemStack, storageUnit.amount, storageUnit.maxAmount);
+        }
+
+        UnloadedRegularChest regularChest = (UnloadedRegularChest) unloadedChest;
+        return new UnloadedRegularChest(regularChest.placer, newPosition, regularChest.chestData,
+                regularChest.inventories, remapLinkedLocation(regularChest.linkedChest, fromWorld, toWorld, moved),
+                regularChest.executeUpdate);
+    }
+
+    @Nullable
+    private static Location remapLinkedLocation(@Nullable Location linkedLocation, String fromWorld, String toWorld,
+                                                Set<BlockPosition> moved) {
+        if (linkedLocation == null)
+            return null;
+
+        World world = linkedLocation.getWorld();
+        if (world != null) {
+            if (!fromWorld.equals(world.getName()))
+                return linkedLocation;
+        } else {
+            BlockPosition assumed = new BlockPosition(fromWorld, linkedLocation.getBlockX(),
+                    linkedLocation.getBlockY(), linkedLocation.getBlockZ());
+            if (!moved.contains(assumed))
+                return linkedLocation;
+        }
+
+        return new Location(Bukkit.getWorld(toWorld), linkedLocation.getBlockX(),
+                linkedLocation.getBlockY(), linkedLocation.getBlockZ());
+    }
+
+    private static String tableFor(ChestType chestType) {
+        if (chestType == ChestType.STORAGE_UNIT)
+            return "storage_units";
+        if (chestType == ChestType.LINKED_CHEST)
+            return "linked_chests";
+        return "chests";
     }
 
     @Override

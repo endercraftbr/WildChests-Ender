@@ -3,8 +3,10 @@ package com.bgsoftware.wildchests.command;
 import com.bgsoftware.wildchests.Locale;
 import com.bgsoftware.wildchests.WildChestsPlugin;
 import com.bgsoftware.wildchests.command.commands.CommandGive;
+import com.bgsoftware.wildchests.command.commands.CommandHere;
 import com.bgsoftware.wildchests.command.commands.CommandInfo;
 import com.bgsoftware.wildchests.command.commands.CommandLink;
+import com.bgsoftware.wildchests.command.commands.CommandMigrate;
 import com.bgsoftware.wildchests.command.commands.CommandReload;
 import com.bgsoftware.wildchests.command.commands.CommandSave;
 import org.bukkit.command.CommandExecutor;
@@ -27,8 +29,10 @@ public final class CommandsHandler implements CommandExecutor, TabCompleter {
     public CommandsHandler(WildChestsPlugin plugin) {
         this.plugin = plugin;
         registerCommand(new CommandGive());
+        registerCommand(new CommandHere());
         registerCommand(new CommandInfo());
         registerCommand(new CommandLink());
+        registerCommand(new CommandMigrate());
         registerCommand(new CommandReload());
         registerCommand(new CommandSave());
     }

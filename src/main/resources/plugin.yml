@@ -33,6 +33,7 @@ permissions:
       wildchests.reload: true
       wildchests.save: true
       wildchests.settings: true
+      wildchests.migrate: true
   wildchests.give:
     description: Gives access to give chests to other players.
   wildchests.info:
@@ -43,5 +44,7 @@ permissions:
     description: Gives access to reload all configuration files.
   wildchests.save:
     description: Gives access to save database into files.
+  wildchests.migrate:
+    description: Gives access to migrate chests between worlds.
   wildchests.settings:
     description: Gives access to use settings editor.

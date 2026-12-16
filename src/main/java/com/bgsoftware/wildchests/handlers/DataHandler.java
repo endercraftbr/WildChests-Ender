@@ -41,8 +41,10 @@ import java.math.BigInteger;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -180,6 +182,53 @@ public final class DataHandler {
                 Arrays.asList("location"))
                 .bindObject(serializeLocationInternal(chest.getLocation()))
         );
+    }
+
+    public void migrateChestLocations(List<LocationMigration> migrations) {
+        if (migrations == null || migrations.isEmpty())
+            return;
+
+        List<IDatabaseTransaction> transactionsToExecute = new LinkedList<>();
+        Map<String, SQLDatabaseTransaction<?>> locationUpdates = new LinkedHashMap<>();
+        SQLDatabaseTransaction<?> linkedChestUpdate = null;
+
+        for (LocationMigration migration : migrations) {
+            SQLDatabaseTransaction<?> locationUpdate = locationUpdates.get(migration.tableName);
+            if (locationUpdate == null) {
+                locationUpdate = new UpdateSQLDatabaseTransaction(migration.tableName,
+                        Arrays.asList("location"), Arrays.asList("location"));
+                locationUpdates.put(migration.tableName, locationUpdate);
+            }
+
+            locationUpdate.bindObject(migration.newLocation).bindObject(migration.oldLocation).newBatch();
+
+            if (linkedChestUpdate == null) {
+                linkedChestUpdate = new UpdateSQLDatabaseTransaction("linked_chests",
+                        Arrays.asList("linked_chest"), Arrays.asList("linked_chest"));
+            }
+
+            linkedChestUpdate.bindObject(migration.newLocation).bindObject(migration.oldLocation).newBatch();
+        }
+
+        transactionsToExecute.addAll(locationUpdates.values());
+        if (linkedChestUpdate != null)
+            transactionsToExecute.add(linkedChestUpdate);
+
+        DBSession.execute(transactionsToExecute);
+    }
+
+    public static final class LocationMigration {
+
+        public final String tableName;
+        public final String oldLocation;
+        public final String newLocation;
+
+        public LocationMigration(String tableName, String oldLocation, String newLocation) {
+            this.tableName = tableName;
+            this.oldLocation = oldLocation;
+            this.newLocation = newLocation;
+        }
+
     }
 
     private void saveRegularChestsInternal(List<Chest> chestList, List<IDatabaseTransaction> transactionsToExecute) {

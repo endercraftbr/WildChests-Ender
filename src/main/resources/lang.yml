@@ -76,6 +76,25 @@ NO_PERMISSION: '&fUnknown command. Type "/help" for help.'
 # Called when a player successfully reloaded all configuration files.
 RELOAD_SUCCESS: '&5&lWildChests &7Successfully reloaded the configuration files.'
 
+# Called when using /chests migrate
+MIGRATE_INVALID_WORLD: '&5&lWildChests &7World {0} is not loaded.'
+MIGRATE_SAME_WORLD: '&5&lWildChests &7Source and target worlds must be different.'
+MIGRATE_NONE: '&5&lWildChests &7No special chests were found in world {0}.'
+MIGRATE_PREVIEW: '&5&lWildChests &7Preview: {0} chests would be moved from {1} to {2}. {3} skipped due to collisions. Run /chests migrate {1} {2} confirm to apply.'
+MIGRATE_SUCCESS: '&5&lWildChests &7Moved {0} chests from {1} to {2}. {3} skipped due to collisions.'
+MIGRATE_LIST_HEADER: '&5&lWildChests &7Special chests by world:'
+MIGRATE_LIST_LINE: '&7- &f{0}&7: &f{1}'
+MIGRATE_LIST_EMPTY: '&5&lWildChests &7No special chests were found.'
+MIGRATE_LOCATIONS_HEADER: '&5&lWildChests &7{0} chests in {1}:'
+MIGRATE_LOCATIONS_LINE: '&7- &f{0}'
+MIGRATE_LOCATIONS_MORE: '&7- ... and {0} more'
+HERE_PLAYERS_ONLY: '&5&lWildChests &7This command can only be used by players.'
+HERE_NO_BLOCK: '&5&lWildChests &7Look at a chest and run this command again.'
+HERE_NOT_WILD: '&5&lWildChests &7Block at {0}, {1}, {2} is a vanilla {3}, not a special chest.'
+HERE_IS_WILD: '&5&lWildChests &7Special chest &f{0} &7({1}) at {2}'
+HERE_NEAREST: '&5&lWildChests &7Nearest special chest: &f{0} &7({1}m away)'
+HERE_WORLD_COUNT: '&5&lWildChests &7This world ({1}) has &f{0} &7special chests.'
+
 # Called when selling items into sell-chest
 SOLD_CHEST_HEADER: '&5&lWildChests &7Your transactions in the last 10 minutes:'
 SOLD_CHEST_LINE: '&5&lWildChests &7x{0} {1} for ${2}'
